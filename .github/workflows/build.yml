@@ -1,0 +1,64 @@
+
+name: Build MW Offline Nickname
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "MW-Offline-Nickname.zip"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Minecraft ${{ matrix.minecraft }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - minecraft: "1.17.1"
+            folder: "1.17.1"
+            java: "16"
+
+          - minecraft: "1.20.1"
+            folder: "1.20.1"
+            java: "17"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract source ZIP
+        run: |
+          mkdir -p source
+          unzip -q MW-Offline-Nickname.zip -d source
+
+          echo "Extracted files:"
+          ls -la source
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Build Fabric Mod
+        working-directory: source/${{ matrix.folder }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean build
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: MW-Offline-Nickname-${{ matrix.minecraft }}
+          path: |
+            source/${{ matrix.folder }}/build/libs/*.jar
+            !source/${{ matrix.folder }}/build/libs/*-sources.jar
+            !source/${{ matrix.folder }}/build/libs/*-javadoc.jar
+          if-no-files-found: error
+          retention-days: 30
