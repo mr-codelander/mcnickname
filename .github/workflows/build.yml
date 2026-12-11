@@ -29,63 +29,36 @@ jobs:
             java: "17"
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Extract ZIP
         run: |
           mkdir -p source
           unzip -q MW-Offline-Nickname.zip -d source
-
-          echo "===== ZIP CONTENTS ====="
-          find source -maxdepth 6 -type f | sort
+          ls -la source/${{ matrix.folder }}
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: gradle
 
-      - name: Find Gradle Project
-        shell: bash
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Mod
+        working-directory: source/${{ matrix.folder }}
         run: |
-          PROJECT_DIR=""
-
-          while IFS= read -r wrapper; do
-            case "$wrapper" in
-              */${{ matrix.folder }}/*)
-                PROJECT_DIR="${wrapper%/gradlew}"
-                break
-                ;;
-            esac
-          done < <(find source -type f -name gradlew)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: gradlew not found for ${{ matrix.minecraft }}"
-            echo "Available Gradle files:"
-            find source -type f \( -name gradlew -o -name build.gradle -o -name build.gradle.kts \)
-            exit 1
-          fi
-
-          echo "Found project: $PROJECT_DIR"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Build Fabric Mod
-        shell: bash
-        run: |
-          cd "$PROJECT_DIR"
-
-          chmod +x gradlew
-          ./gradlew --no-daemon clean build
+          gradle --no-daemon clean build
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: MW-Offline-Nickname-${{ matrix.minecraft }}
           path: |
-            ${{ env.PROJECT_DIR }}/build/libs/*.jar
-            !${{ env.PROJECT_DIR }}/build/libs/*-sources.jar
-            !${{ env.PROJECT_DIR }}/build/libs/*-javadoc.jar
+            source/${{ matrix.folder }}/build/libs/*.jar
+            !source/${{ matrix.folder }}/build/libs/*-sources.jar
+            !source/${{ matrix.folder }}/build/libs/*-javadoc.jar
           if-no-files-found: error
           retention-days: 30
